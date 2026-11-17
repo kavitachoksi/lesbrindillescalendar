@@ -129,7 +129,7 @@ const bookings = [
   { name:'Jevgenijs Kopilkovs',     ci:'2026-04-17', co:'2026-04-29', adults:2, children:2, infants:1, phone:'+371 29 211 775',    country:'🇱🇻 Latvia',      checkin:'', notes:'2 children + 1 infant',   cot:'ask' },
   { name:'Goran Todorovic',         ci:'2026-05-01', co:'2026-05-05', adults:2, children:2, infants:0, phone:'+33 6 23 11 63 91',  country:'🇫🇷 France',      checkin:'', notes:'' },
   { name:'Martin Riou',             ci:'2026-05-07', co:'2026-05-10', adults:4, children:0, infants:0, phone:'+33 7 82 45 49 77',  country:'🇫🇷 France',      checkin:'', notes:'' },
-  { name:'Mazen Alsuhaymi',         ci:'2026-05-10', co:'2026-05-14', adults:2, children:0, infants:0, phone:'+966 55 256 7802',   country:'🇸🇦 Saudi Arabia', checkin:'', notes:'Back-to-back with Martin' },
+  { name:'Mazen Alsuhaymi',         ci:'2026-05-10', co:'2026-05-14', adults:2, children:0, infants:0, phone:'+966 55 256 7802',   country:'🇸🇦 Saudi Arabia', checkin:'', notes:'' },
   { name:'Laurence Blanco',         ci:'2026-05-16', co:'2026-05-23', adults:4, children:0, infants:0, phone:'+62 822-3654-7866',  country:'🇮🇩 Indonesia',   checkin:'', notes:'Usha alone — overtime 15 May' },
   { name:'Ashendra Bansal',         ci:'2026-05-24', co:'2026-05-30', adults:4, children:0, infants:2, phone:'+91 81975 55459',    country:'🇮🇳 India',       checkin:'Arrival 24 May 10–11am', notes:'Departure 30 May 6–7am', cot:'no' },
   { name:'Nirav Parikh',            ci:'2026-06-04', co:'2026-06-07', adults:6, children:0, infants:0, phone:'+91 92234 84833',    country:'🇮🇳 India',       checkin:'', notes:'' },
@@ -161,9 +161,10 @@ const bookings = [
   { name:'Alexis',                  ci:'2026-11-10', co:'2026-11-13', adults:2, children:0, infants:1, phone:'',                  country:'🇫🇷 France',                checkin:'', notes:'' },
   { name:'Véronique Gosset',        ci:'2026-11-13', co:'2026-11-19', adults:4, children:0, infants:0, phone:'+33 6 75 94 67 97',  country:'🇫🇷 France',               checkin:'', notes:'' },
   { name:'Janos Kalman',            ci:'2026-11-20', co:'2026-11-25', adults:4, children:1, infants:1, phone:'+49 174 3389025',    country:'🇩🇪 Germany',               checkin:'', notes:'', cot:'ask' },
+  { name:'Ákos',                    ci:'2026-11-27', co:'2026-11-30', adults:4, children:0, infants:0, phone:'+36 30 995 1707',   country:'🇭🇺 Hungary',               checkin:'', notes:'' },
   { name:'Gail Gilhooley',          ci:'2026-12-01', co:'2026-12-08', adults:4, children:0, infants:0, phone:'+44 7709 350036',    country:'🇬🇧 UK',                    checkin:'', notes:'' },
   { name:'Claire Cooper',           ci:'2026-12-12', co:'2026-12-16', adults:5, children:0, infants:0, phone:'+44 7817 672192',    country:'🇬🇧 UK',               checkin:'', notes:'' },
-  { name:'Dee Janvier-Wood',        ci:'2026-12-16', co:'2027-01-01', adults:4, children:1, infants:0, phone:'+44 7919 032245',    country:'🇬🇧 UK',               checkin:'', notes:'' },
+  { name:'Irfan',                   ci:'2026-12-25', co:'2027-01-01', adults:3, children:0, infants:0, phone:'+27 71 352 8515',    country:'🇿🇦 South Africa',          checkin:'', notes:'' },
   { name:'Gabriela Egeli',          ci:'2027-01-01', co:'2027-01-09', adults:3, children:0, infants:0, phone:'+41 79 882 88 58',   country:'🇨🇭 Switzerland',               checkin:'', notes:'' },
   { name:'Susan Falck',             ci:'2027-01-09', co:'2027-01-17', adults:2, children:0, infants:0, phone:'+41 76 546 34 50',   country:'🇨🇭 Switzerland',               checkin:'', notes:'' },
   { name:'Tia Rumble',              ci:'2027-01-18', co:'2027-01-23', adults:4, children:0, infants:0, phone:'+971 58 524 3646',   country:'🇦🇪 UAE',                  checkin:'', notes:'' },
@@ -293,6 +294,9 @@ function renderCard(b) {
 
   if (b.notes) info += '<div style="margin-top:5px;font-size:0.78rem;color:var(--muted);font-style:italic;">📝 ' + b.notes + '</div>';
 
+  if (b._b2b === 'same') info = '<div class="tag" style="background:#fce4ec;color:#880e4f;font-weight:600;">⚡ Back-to-back</div>' + info;
+  if (b._b2b === 'next') info = '<div class="tag" style="background:#fff3e0;color:#e65100;font-weight:600;">⚡ Tight turnaround</div>' + info;
+
   if (b.helperOverride) info += '<div class="tag" style="background:var(--green-bg);color:var(--green);">👥 ' + b.helperOverride + '</div>';
 
   const helper = getHelper(b);
@@ -330,6 +334,13 @@ function setFilter(f, btn) {
 
 function render() {
   const sorted = [...bookings].sort((a, b) => a.ci.localeCompare(b.ci));
+  // Mark back-to-back: gap of 0 (same day checkout/checkin) or 1 day
+  sorted.forEach(b => delete b._b2b);
+  for (let i = 1; i < sorted.length; i++) {
+    const gap = (new Date(sorted[i].ci) - new Date(sorted[i-1].co)) / 86400000;
+    if (gap === 0) sorted[i]._b2b = 'same';
+    else if (gap === 1) sorted[i]._b2b = 'next';
+  }
   const groups = { current: [], upcoming: [], past: [] };
   sorted.forEach(b => groups[status(b)].push(b));
 
