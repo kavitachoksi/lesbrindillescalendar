@@ -139,8 +139,8 @@ const bookings = [
   { name:'Aloïs Baujon',            ci:'2026-06-23', co:'2026-06-27', adults:2, children:0, infants:0, phone:'+33 6 59 98 76 64',  country:'🇫🇷 France',               checkin:'', notes:'' },
   { name:'Morgane Honore',          ci:'2026-06-27', co:'2026-06-30', adults:6, children:0, infants:0, phone:'+971 55 304 7386',   country:'🇦🇪 UAE',               checkin:'', notes:'' },
   { name:'John Shields',            ci:'2026-06-30', co:'2026-07-09', adults:4, children:2, infants:0, phone:'+34 663 83 25 52',   country:'🇪🇸 Spain',       checkin:'', notes:'' },
-  { name:'Pritesh Vinay',           ci:'2026-07-10', co:'2026-07-13', adults:4, children:2, infants:0, phone:'+91 98204 17010',    country:'🇮🇳 India',               checkin:'', notes:'', helperOverride:'Anusha coming Thu 9 Jul to prep' },
-  { name:'Jasmina Van Eeckhout',    ci:'2026-07-14', co:'2026-07-23', adults:2, children:2, infants:0, phone:'+32 475 25 18 73',   country:'🇧🇪 Belgium',               checkin:'', notes:'', helperOverride:'Anusha coming Mon 13 Jul — Pritesh asked for 30 extra mins, both start 10am outside first' },
+  { name:'Pritesh Vinay',           ci:'2026-07-10', co:'2026-07-13', adults:4, children:2, infants:0, phone:'+91 98204 17010',    country:'🇮🇳 India',               checkin:'', notes:'' },
+  { name:'Jasmina Van Eeckhout',    ci:'2026-07-14', co:'2026-07-23', adults:2, children:2, infants:0, phone:'+32 475 25 18 73',   country:'🇧🇪 Belgium',               checkin:'', notes:'' },
   { name:'Abhishek Mohan',          ci:'2026-07-23', co:'2026-08-03', adults:7, children:2, infants:0, phone:'+63 917 812 4214',   country:'🇵🇭 Philippines',               checkin:'', notes:'' },
   { name:'Tom Brookes',             ci:'2026-08-03', co:'2026-08-07', adults:3, children:0, infants:0, phone:'+44 7452 831064',    country:'🇬🇧 UK',               checkin:'', notes:'' },
   { name:'Margot Febvey',           ci:'2026-08-07', co:'2026-08-11', adults:5, children:1, infants:1, phone:'+33 6 73 57 43 14',  country:'🇫🇷 France',               checkin:'', notes:'', cot:'ask' },
@@ -180,12 +180,6 @@ const bookings = [
 // ─── HELPERS ──────────────────────────────────────────────────────────────────
 const today = new Date(); today.setHours(0,0,0,0);
 
-function addDays(iso, n) {
-  const d = new Date(iso + 'T00:00:00');
-  d.setDate(d.getDate() + n);
-  return d.toISOString().slice(0, 10);
-}
-
 function nights(ci, co) {
   return Math.round((new Date(co) - new Date(ci)) / 86400000);
 }
@@ -204,45 +198,14 @@ function status(b) {
 
 // ─── BACK-TO-BACK LOGIC ───────────────────────────────────────────────────────
 // sameDay: checkout and checkin on same date
-// nextDay: checkout on day X, checkin on day X+1
 // coMap:   checkout date → booking (to look up leaving group size)
 function buildB2B() {
-  const coMap = {}, ciSet = new Set();
-  bookings.forEach(b => { coMap[b.co] = b; ciSet.add(b.ci); });
-  const sameDay = new Set(), nextDay = new Set();
-  Object.keys(coMap).forEach(co => {
-    if (ciSet.has(co)) sameDay.add(co);
-    const next = addDays(co, 1);
-    if (ciSet.has(next)) { nextDay.add(co); nextDay.add(next); }
-  });
-  return { sameDay, nextDay, coMap };
+  const ciSet = new Set(), sameDay = new Set();
+  bookings.forEach(b => ciSet.add(b.ci));
+  bookings.forEach(b => { if (ciSet.has(b.co)) sameDay.add(b.co); });
+  return { sameDay };
 }
 const b2b = buildB2B();
-
-// ─── HELPER ASSIGNMENT ────────────────────────────────────────────────────────
-// Anusha: Sun(0) Mon(1) Thu(4) Sat(6)
-// Afiza:  Tue(2) Wed(3) Fri(5)
-// Same-day b2b → helper based on that day, always confirmed
-// Next-day b2b → helper based on DEPARTURE day, shown as question if leaving pax > 4
-function helperForDay(iso) {
-  const dow = new Date(iso + 'T00:00:00').getDay();
-  return [0, 1, 4, 6].includes(dow) ? 'Anusha' : 'Afiza';
-}
-
-function getHelper(b) {
-  if (b2b.sameDay.has(b.ci)) {
-    return { name: helperForDay(b.ci), confirmed: true };
-  }
-  if (b2b.nextDay.has(b.ci)) {
-    const prevDay = addDays(b.ci, -1);
-    const leaving = b2b.coMap[prevDay];
-    if (leaving) {
-      const pax = leaving.adults + (leaving.children || 0) + (leaving.infants || 0);
-      if (pax > 4) return { name: helperForDay(prevDay), confirmed: false };
-    }
-  }
-  return null;
-}
 
 // ─── DATE FORMATTING ──────────────────────────────────────────────────────────
 // Same-day b2b dates: bright red. Everything else: black.
@@ -297,15 +260,7 @@ function renderCard(b) {
   if (b.notes) info += '<div style="margin-top:5px;font-size:0.78rem;color:var(--muted);font-style:italic;">📝 ' + b.notes + '</div>';
 
   if (b._b2b === 'same') info = '<div class="tag" style="background:#fce4ec;color:#880e4f;font-weight:600;">⚡ Back-to-back</div>' + info;
-  if (b._b2b === 'next') info = '<div class="tag" style="background:#fff3e0;color:#e65100;font-weight:600;">⚡ Tight turnaround</div>' + info;
-
-  if (b.helperOverride) info += '<div class="tag" style="background:var(--green-bg);color:var(--green);">👥 ' + b.helperOverride + '</div>';
-
-  const helper = getHelper(b);
-  if (helper && helper.confirmed && helper.name === 'Anusha') info += '<div class="tag" style="background:var(--green-bg);color:var(--green);">👥 Anusha coming to help Usha</div>';
-  if (helper && helper.confirmed && helper.name === 'Afiza')  info += '<div class="tag" style="background:var(--blue-bg);color:var(--blue);">👥 Afiza coming to help Usha</div>';
-  if (helper && !helper.confirmed && helper.name === 'Anusha') info += '<div class="tag" style="background:var(--grey-bg);color:var(--grey-green);">👥 Does Anusha need to help Usha?</div>';
-  if (helper && !helper.confirmed && helper.name === 'Afiza')  info += '<div class="tag" style="background:#e8f4fd;color:var(--grey-blue);">👥 Does Afiza need to help Usha?</div>';
+  if (b._b2b === 'next') info = '<div class="tag" style="background:#fff3e0;color:#e65100;font-weight:600;">⚡ Tight turnover</div>' + info;
 
   return '<div class="card ' + s + '">'
     + '<div class="bar ' + s + '"></div>'
